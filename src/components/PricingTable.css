@@ -1,0 +1,213 @@
+/* ============================================================
+   PricingTable — Premium dark-theme pricing cards
+   ============================================================ */
+
+.pricing-table {
+  width: 100%;
+  font-family: 'Inter', sans-serif;
+}
+
+/* ---- 3-column grid ---- */
+.pricing-table__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* ---- card ---- */
+.pricing-table__card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 36px 28px 32px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pricing-table__card:hover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ---- highlighted / recommended card ---- */
+.pricing-table__card--highlighted {
+  border-color: rgba(99, 102, 241, 0.4);
+  background: rgba(99, 102, 241, 0.05);
+  transform: scale(1.04);
+  box-shadow:
+    0 8px 40px rgba(99, 102, 241, 0.15),
+    0 0 80px rgba(99, 102, 241, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  z-index: 1;
+}
+
+.pricing-table__card--highlighted:hover {
+  transform: scale(1.04) translateY(-6px);
+  box-shadow:
+    0 20px 56px rgba(99, 102, 241, 0.2),
+    0 0 100px rgba(99, 102, 241, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ---- badge ---- */
+.pricing-table__badge {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #6366f1, #818cf8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  padding: 5px 18px;
+  border-radius: 20px;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+}
+
+/* ---- header ---- */
+.pricing-table__header {
+  margin-bottom: 24px;
+}
+
+.pricing-table__plan-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0 0 6px;
+}
+
+.pricing-table__description {
+  font-size: 13px;
+  color: #94a3b8;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ---- price block ---- */
+.pricing-table__price-block {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 28px;
+}
+
+.pricing-table__price {
+  font-size: 42px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #6366f1 0%, #818cf8 50%, #a5b4fc 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.1;
+}
+
+.pricing-table__period {
+  font-size: 14px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* ---- features list ---- */
+.pricing-table__features {
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+  flex: 1;
+}
+
+.pricing-table__feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  font-size: 14px;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  line-height: 1.45;
+}
+
+.pricing-table__feature:last-child {
+  border-bottom: none;
+}
+
+.pricing-table__check {
+  color: #10b981;
+  font-size: 15px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ---- CTA buttons ---- */
+.pricing-table__cta {
+  width: 100%;
+  padding: 13px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.3px;
+  margin-top: auto;
+}
+
+.pricing-table__cta--gradient {
+  background: linear-gradient(135deg, #6366f1, #818cf8);
+  border: none;
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.35);
+}
+
+.pricing-table__cta--gradient:hover {
+  box-shadow: 0 8px 30px rgba(99, 102, 241, 0.5);
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.pricing-table__cta--outline {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.pricing-table__cta--outline:hover {
+  border-color: rgba(99, 102, 241, 0.4);
+  background: rgba(99, 102, 241, 0.08);
+  color: #818cf8;
+}
+
+.pricing-table__cta:active {
+  transform: scale(0.97);
+}
+
+/* ---- responsive ---- */
+@media (max-width: 900px) {
+  .pricing-table__grid {
+    grid-template-columns: 1fr;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  .pricing-table__card--highlighted {
+    transform: none;
+  }
+
+  .pricing-table__card--highlighted:hover {
+    transform: translateY(-6px);
+  }
+}

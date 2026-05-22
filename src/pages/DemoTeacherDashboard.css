@@ -1,0 +1,478 @@
+/* ===== Teacher Dashboard ===== */
+
+.teacher-dash {
+  min-height: 100vh;
+  padding-bottom: 80px;
+}
+
+/* Banner */
+.teacher-banner {
+  position: relative;
+  padding: 120px 0 60px;
+  overflow: hidden;
+}
+
+.teacher-banner .banner-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(99, 102, 241, 0.04));
+}
+
+.teacher-banner-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+}
+
+.demo-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 50px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  color: var(--accent-green-light);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.banner-title {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.banner-subtitle {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+}
+
+/* Quick Stats */
+.quick-stats {
+  display: flex;
+  gap: 16px;
+}
+
+.quick-stat {
+  text-align: center;
+  padding: 16px 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 100px;
+}
+
+.quick-stat-value {
+  display: block;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.quick-stat-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Content */
+.teacher-content {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.dash-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.dash-card {
+  padding: 28px;
+}
+
+.chart-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+
+.chart-subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: -8px;
+  margin-bottom: 20px;
+}
+
+/* Weak Topics */
+.weak-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  padding: 0 28px 28px;
+}
+
+.weak-topic-card {
+  padding: 20px;
+  background: rgba(239, 68, 68, 0.04);
+  border: 1px solid rgba(239, 68, 68, 0.1);
+  border-radius: 12px;
+  transition: all 0.3s;
+}
+
+.weak-topic-card:hover {
+  background: rgba(239, 68, 68, 0.08);
+  transform: translateY(-2px);
+}
+
+.weak-topic-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.weak-topic-subject {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.weak-topic-badge {
+  font-size: 0.7rem;
+  padding: 3px 8px;
+  background: rgba(239, 68, 68, 0.15);
+  border-radius: 50px;
+  color: var(--accent-red-light);
+}
+
+.weak-topic-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.weak-topic-bar-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.weak-topic-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1s ease;
+}
+
+.weak-topic-avg {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* At-Risk */
+.at-risk-card {
+  border: 1px solid rgba(239, 68, 68, 0.15);
+  padding: 28px;
+}
+
+.at-risk-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.at-risk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.at-risk-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(239, 68, 68, 0.04);
+  border: 1px solid rgba(239, 68, 68, 0.08);
+  border-radius: 10px;
+  transition: all 0.3s;
+}
+
+.at-risk-item:hover {
+  background: rgba(239, 68, 68, 0.08);
+  transform: translateX(4px);
+}
+
+.at-risk-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.at-risk-info {
+  flex: 1;
+}
+
+.at-risk-name {
+  display: block;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.at-risk-class {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.at-risk-score {
+  font-size: 1.3rem;
+  font-weight: 800;
+  min-width: 60px;
+  text-align: center;
+}
+
+.at-risk-weak {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.at-risk-tag {
+  padding: 4px 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border-radius: 50px;
+  font-size: 0.75rem;
+  color: var(--accent-red-light);
+  white-space: nowrap;
+}
+
+/* Student Table */
+.table-card {
+  padding: 28px;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.table-controls {
+  display: flex;
+  gap: 12px;
+}
+
+.table-filter {
+  padding: 8px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+}
+
+.table-filter:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.student-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.student-table th {
+  padding: 14px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.student-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s;
+}
+
+.student-table th.sortable:hover {
+  color: var(--primary-light);
+}
+
+.student-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.student-table tr:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.student-table tr.row-at-risk {
+  background: rgba(239, 68, 68, 0.03);
+}
+
+.rank-cell {
+  color: var(--text-muted);
+  font-weight: 500;
+  width: 40px;
+}
+
+.table-student {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.table-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.table-name {
+  display: block;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.table-roll {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.overall-cell {
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 50px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.status-good {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--accent-green-light);
+}
+
+.status-avg {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-amber-light);
+}
+
+.status-risk {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--accent-red-light);
+}
+
+/* Sports card padding */
+.teacher-content > .glass-card {
+  padding: 28px;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .dash-row {
+    grid-template-columns: 1fr;
+  }
+  .teacher-banner-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .quick-stats {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .banner-title {
+    font-size: 1.8rem;
+  }
+  .quick-stats {
+    flex-wrap: wrap;
+  }
+  .quick-stat {
+    min-width: 80px;
+    padding: 12px 16px;
+  }
+  .at-risk-item {
+    flex-wrap: wrap;
+  }
+  .at-risk-weak {
+    width: 100%;
+  }
+  .student-table {
+    font-size: 0.8rem;
+  }
+  .student-table th,
+  .student-table td {
+    padding: 10px 12px;
+  }
+}

@@ -1,0 +1,80 @@
+/* ============================================================
+   ProgressRing — SVG circular progress indicator
+   ============================================================ */
+
+.progress-ring {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Inter', sans-serif;
+}
+
+/* ---- SVG wrapper (relative container for value overlay) ---- */
+.progress-ring__svg-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-ring__svg {
+  transform: rotate(-90deg);
+  display: block;
+}
+
+/* ---- background track circle ---- */
+.progress-ring__track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.06);
+}
+
+/* ---- progress arc ---- */
+.progress-ring__progress {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---- centered percentage text ---- */
+.progress-ring__value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.progress-ring__percentage {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+
+.progress-ring__percent-sign {
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* ---- label below ring ---- */
+.progress-ring__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
+  margin: 0;
+  letter-spacing: 0.2px;
+  text-align: center;
+}
+
+/* ---- hover glow on the whole ring ---- */
+.progress-ring:hover .progress-ring__progress {
+  filter: drop-shadow(0 0 10px currentColor) !important;
+}
+
+.progress-ring:hover .progress-ring__percentage {
+  text-shadow: 0 0 16px currentColor;
+}

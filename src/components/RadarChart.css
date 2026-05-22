@@ -1,0 +1,92 @@
+/* ============================================================
+   RadarChart — Premium dark-theme student performance radar
+   ============================================================ */
+
+.radar-chart {
+  width: 100%;
+  font-family: 'Inter', sans-serif;
+}
+
+/* ---- glass card container ---- */
+.radar-chart__card {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 28px 24px 20px;
+  box-sizing: border-box;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.radar-chart__card:hover {
+  border-color: rgba(99, 102, 241, 0.15);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.3),
+    0 0 60px rgba(99, 102, 241, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ---- title ---- */
+.radar-chart__title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  background: linear-gradient(135deg, #f8fafc, #94a3b8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.2px;
+}
+
+/* ---- chart wrapper ---- */
+.radar-chart__container {
+  width: 100%;
+}
+
+/* ---- custom tooltip ---- */
+.radar-chart__tooltip {
+  background: rgba(18, 18, 26, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 10px 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.radar-chart__tooltip-subject {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-weight: 600;
+}
+
+.radar-chart__tooltip-score {
+  font-size: 20px;
+  font-weight: 700;
+  color: #818cf8;
+  margin: 0;
+}
+
+.radar-chart__tooltip-max {
+  font-size: 13px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+/* ---- responsive ---- */
+@media (max-width: 640px) {
+  .radar-chart__card {
+    padding: 20px 12px 12px;
+  }
+
+  .radar-chart__title {
+    font-size: 16px;
+  }
+}

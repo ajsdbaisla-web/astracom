@@ -1,0 +1,143 @@
+/* ============================================
+   StatsCounter — Animated statistics section
+   ============================================ */
+
+@keyframes statsCounterFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes statsCounterPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+/* --- Grid wrapper --- */
+.stats-counter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+/* --- Individual stat card --- */
+.stats-counter__card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 32px 24px;
+  text-align: center;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Fade-in on intersection */
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.stats-counter__card--visible {
+  animation: statsCounterFadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Subtle top accent */
+.stats-counter__card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #6366f1 0%, #818cf8 50%, #a78bfa 100%);
+  opacity: 0.4;
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stats-counter__card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(99, 102, 241, 0.2);
+  box-shadow: 0 8px 32px rgba(99, 102, 241, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.stats-counter__card:hover::before {
+  opacity: 0.8;
+}
+
+/* --- Number --- */
+.stats-counter__value {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -1.5px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #6366f1 0%, #818cf8 40%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stats-counter__value--counting {
+  animation: statsCounterPulse 1s ease-in-out infinite;
+}
+
+/* --- Label --- */
+.stats-counter__label {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .stats-counter {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 0 20px;
+  }
+
+  .stats-counter__value {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-counter {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .stats-counter__card {
+    padding: 24px 16px;
+  }
+
+  .stats-counter__value {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+
+  .stats-counter__label {
+    font-size: 12px;
+  }
+}

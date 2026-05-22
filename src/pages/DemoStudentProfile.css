@@ -1,0 +1,431 @@
+/* ===== Demo Student Profile ===== */
+
+.demo-profile {
+  min-height: 100vh;
+  padding-bottom: 80px;
+}
+
+/* Banner */
+.profile-banner {
+  position: relative;
+  padding: 120px 0 60px;
+  overflow: hidden;
+}
+
+.banner-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(16, 185, 129, 0.04));
+  z-index: 0;
+}
+
+.banner-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+}
+
+.demo-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 50px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  color: var(--primary-light);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.banner-title {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.banner-subtitle {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+}
+
+.student-selector-label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.student-selector {
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-family: 'Inter', sans-serif;
+  min-width: 260px;
+  cursor: pointer;
+  transition: border-color 0.3s;
+}
+
+.student-selector:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.student-selector option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Profile Content */
+.profile-content {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Student Info Card */
+.student-info-card {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 32px;
+}
+
+.student-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.student-details {
+  flex: 1;
+}
+
+.student-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.student-meta {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.student-scores {
+  display: flex;
+  gap: 16px;
+}
+
+.score-pill {
+  text-align: center;
+  padding: 16px 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 120px;
+}
+
+.score-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.score-value {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.score-rank {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Charts Row */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.chart-card {
+  padding: 28px;
+}
+
+.chart-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 20px;
+}
+
+/* Rings Row */
+.rings-card {
+  padding: 28px;
+}
+
+.rings-grid {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+/* Insights Row */
+.insights-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.insights-card {
+  padding: 28px;
+}
+
+/* Weak Points */
+.weak-points-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.weak-point-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: rgba(239, 68, 68, 0.06);
+  border: 1px solid rgba(239, 68, 68, 0.12);
+  border-radius: 10px;
+  transition: all 0.3s;
+}
+
+.weak-point-item:hover {
+  background: rgba(239, 68, 68, 0.1);
+  transform: translateX(4px);
+}
+
+.weak-point-icon {
+  font-size: 0.75rem;
+}
+
+.weak-point-name {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.weak-point-severity {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--accent-red);
+  margin-top: 2px;
+}
+
+/* AI Tips */
+.ai-tips-card {
+  border: 1px solid rgba(99, 102, 241, 0.15);
+}
+
+.ai-tips-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ai-tip-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  background: rgba(99, 102, 241, 0.05);
+  border-radius: 10px;
+  transition: all 0.3s;
+}
+
+.ai-tip-item:hover {
+  background: rgba(99, 102, 241, 0.1);
+  transform: translateX(4px);
+}
+
+.ai-tip-number {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ai-tip-text {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.ai-badge {
+  margin-top: 20px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(129, 140, 248, 0.05));
+  border-radius: 8px;
+  text-align: center;
+}
+
+.ai-badge span {
+  font-size: 0.8rem;
+  color: var(--primary-light);
+  font-weight: 600;
+}
+
+/* Behavioural Row */
+.behavioural-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.behavioural-card {
+  padding: 28px;
+}
+
+.behavioural-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.behavioural-item {
+  display: grid;
+  grid-template-columns: 100px 1fr 50px;
+  align-items: center;
+  gap: 16px;
+}
+
+.behavioural-label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.behavioural-bar-track {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.behavioural-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.behavioural-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+/* Overall Card */
+.overall-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overall-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.overall-item:last-child {
+  border-bottom: none;
+}
+
+.overall-label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.overall-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.weak-count {
+  color: var(--accent-amber) !important;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .charts-row,
+  .insights-row,
+  .behavioural-row {
+    grid-template-columns: 1fr;
+  }
+  .banner-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .student-selector {
+    min-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .banner-title {
+    font-size: 1.8rem;
+  }
+  .student-info-card {
+    flex-direction: column;
+    text-align: center;
+  }
+  .student-meta {
+    justify-content: center;
+  }
+  .student-scores {
+    justify-content: center;
+  }
+  .rings-grid {
+    justify-content: center;
+  }
+  .behavioural-item {
+    grid-template-columns: 80px 1fr 40px;
+  }
+}
