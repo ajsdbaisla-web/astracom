@@ -6,6 +6,7 @@ dist/
 .env
 .env.local
 .env.production
+backend/.env
 
 # IDE
 .vscode/
@@ -17,3 +18,18 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Python
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+*.pyc
+*.pyo
+
+# Database (auto-seeded on deploy)
+backend/*.db
+
+# Generated docs
+generate_docx.py
+ASTRA_Product_Overview_Konark_Vidyapeeth.docx
+astra_presentation_deck.html

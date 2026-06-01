@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: astra-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python seed.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./astra_prod.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: 1440
+      - key: ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false
