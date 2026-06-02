@@ -1,4 +1,5 @@
 import os
+import io
 import cv2
 import numpy as np
 import json
@@ -9,6 +10,11 @@ from google.genai import types
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Maximum upload size: 25 MB
+MAX_UPLOAD_SIZE = 25 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {'.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.tif', '.webp'}
+ALLOWED_FILE_TYPES = ALLOWED_IMAGE_TYPES | {'.pdf'}
 
 class HTRGradingService:
     def __init__(self):
@@ -49,6 +55,29 @@ class HTRGradingService:
                 print(f"[WARNING] Could not initialize OpenAI client: {e}")
         else:
             print("[INFO] No AI API keys (GEMINI_API_KEY or OPENAI_API_KEY) found. Running AI grading in DEMO mode.")
+
+    def pdf_to_images(self, pdf_bytes: bytes) -> List[bytes]:
+        """
+        Convert each page of a PDF to a high-resolution PNG image.
+        Uses PyMuPDF (fitz) for rendering.
+        """
+        try:
+            import fitz  # PyMuPDF
+        except ImportError:
+            raise ValueError(
+                "PDF support requires PyMuPDF. Install with: pip install PyMuPDF"
+            )
+
+        images = []
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        for page_num in range(len(doc)):
+            page = doc.load_page(page_num)
+            # Render at 2x resolution for better OCR accuracy
+            pix = page.get_pixmap(dpi=200)
+            img_bytes = pix.tobytes("png")
+            images.append(img_bytes)
+        doc.close()
+        return images
 
     def preprocess_image(self, image_bytes: bytes) -> bytes:
         """
@@ -101,41 +130,82 @@ class HTRGradingService:
         _, encoded_img = cv2.imencode(".png", binary)
         return encoded_img.tobytes()
 
-    def transcribe_handwriting(self, image_bytes: bytes) -> str:
+    def transcribe_handwriting(self, file_bytes: bytes, filename: str = "upload.png") -> str:
         """
         Send cleaned image to Google Cloud Vision Document Text Detection (HTR).
+        Supports PNG, JPEG, TIFF, BMP, WebP, and PDF files.
+        For PDFs, each page is converted to an image and OCR'd sequentially.
         Falls back to a demo mockup parser if credentials are missing.
         """
         if not self.vision_enabled:
             return self._mock_htr_transcription()
 
         try:
-            # Preprocess the image to clean shadows and deskew
-            cleaned_bytes = self.preprocess_image(image_bytes)
-            
-            # Send to Google Vision API
-            image = vision.Image(content=cleaned_bytes)
-            response = self.vision_client.document_text_detection(image=image)
-            
-            if response.error.message:
-                raise Exception(f"Google Vision API Error: {response.error.message}")
+            ext = os.path.splitext(filename)[1].lower()
 
-            # Extract paragraphs
-            full_text = ""
-            for page in response.full_text_annotation.pages:
-                for block in page.blocks:
-                    for paragraph in block.paragraphs:
-                        para_text = "".join([
-                            "".join([symbol.text for symbol in word.symbols]) + " "
-                            for word in paragraph.words
-                        ])
-                        full_text += para_text.strip() + "\n\n"
-            
-            return full_text.strip()
+            # Handle PDF: convert pages to images first
+            if ext == '.pdf':
+                page_images = self.pdf_to_images(file_bytes)
+                all_text = []
+                for i, page_img in enumerate(page_images):
+                    cleaned = self.preprocess_image(page_img)
+                    text = self._ocr_single_image(cleaned)
+                    if text:
+                        all_text.append(f"--- Page {i+1} ---\n{text}")
+                return "\n\n".join(all_text) if all_text else self._mock_htr_transcription()
+            else:
+                # Standard image flow
+                cleaned_bytes = self.preprocess_image(file_bytes)
+                text = self._ocr_single_image(cleaned_bytes)
+                return text if text else self._mock_htr_transcription()
 
         except Exception as e:
-            print(f"[ERROR] Google HTR transcription failed: {e}. Falling back to demo mock transcription.")
+            print(f"[ERROR] HTR transcription failed: {e}. Falling back to demo mock transcription.")
             return self._mock_htr_transcription()
+
+    def _ocr_single_image(self, image_bytes: bytes) -> str:
+        """Run Google Vision document text detection on a single preprocessed image."""
+        image = vision.Image(content=image_bytes)
+        response = self.vision_client.document_text_detection(image=image)
+
+        if response.error.message:
+            raise Exception(f"Google Vision API Error: {response.error.message}")
+
+        full_text = ""
+        for page in response.full_text_annotation.pages:
+            for block in page.blocks:
+                for paragraph in block.paragraphs:
+                    para_text = "".join([
+                        "".join([symbol.text for symbol in word.symbols]) + " "
+                        for word in paragraph.words
+                    ])
+                    full_text += para_text.strip() + "\n\n"
+        return full_text.strip()
+
+    def extract_question_paper_text(self, file_bytes: bytes, filename: str) -> str:
+        """
+        Extract text from a question paper (PDF or image).
+        Used to build rubric context for AI grading.
+        """
+        ext = os.path.splitext(filename)[1].lower()
+
+        if not self.vision_enabled:
+            return "[DEMO MODE] Question paper text extraction not available without Google Vision credentials."
+
+        try:
+            if ext == '.pdf':
+                page_images = self.pdf_to_images(file_bytes)
+                all_text = []
+                for page_img in page_images:
+                    text = self._ocr_single_image(page_img)
+                    if text:
+                        all_text.append(text)
+                return "\n\n".join(all_text)
+            else:
+                return self._ocr_single_image(file_bytes)
+        except Exception as e:
+            print(f"[ERROR] Question paper extraction failed: {e}")
+            return f"Error extracting question paper: {str(e)}"
 
     def grade_answer_with_ai(self, question_text: str, student_answer: str, rubric: str, max_marks: float) -> Dict[str, Any]:
         """

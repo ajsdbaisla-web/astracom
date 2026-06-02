@@ -36,13 +36,29 @@ def create_exam_template(data: ExamTemplateCreate, db: Session = Depends(get_db)
 async def upload_handwritten_exam(
     student_id: str = Form(...),
     exam_template_id: Optional[str] = Form(None),
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., description="Student answer sheet (PNG, JPG, JPEG, PDF)"),
+    question_paper: Optional[UploadFile] = File(None, description="Question paper (PNG, JPG, JPEG, PDF)"),
     db: Session = Depends(get_db)
 ):
     """
-    Receives scanned student exam sheet, processes binarization/deskew, 
-    and executes Google Cloud Vision HTR.
+    Receives scanned student exam sheet (image or PDF), processes binarization/deskew,
+    and executes Google Cloud Vision HTR. Optionally accepts a question paper file
+    to extract questions for AI grading context.
+    
+    Supported formats: PNG, JPG, JPEG, BMP, TIFF, WebP, PDF
+    Maximum file size: 25 MB per file
     """
+    import os
+    from services.ocr import MAX_UPLOAD_SIZE, ALLOWED_FILE_TYPES
+
+    # --- Validate answer sheet file ---
+    ans_ext = os.path.splitext(file.filename or "")[1].lower()
+    if ans_ext not in ALLOWED_FILE_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported answer sheet format '{ans_ext}'. Allowed: {', '.join(sorted(ALLOWED_FILE_TYPES))}"
+        )
+
     student = db.query(User).filter(User.id == student_id, User.role == "Student").first()
     
     # Locate template or fall back to first seeded template
@@ -59,25 +75,45 @@ async def upload_handwritten_exam(
     # Re-assign ID for record integrity
     exam_template_id = template.id
 
-    # Read uploaded file bytes
+    # Read uploaded answer sheet bytes
     file_bytes = await file.read()
+    if len(file_bytes) > MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Answer sheet too large ({len(file_bytes) // (1024*1024)}MB). Maximum allowed: {MAX_UPLOAD_SIZE // (1024*1024)}MB"
+        )
+
+    # Read question paper if provided
+    question_paper_text = None
+    if question_paper:
+        qp_ext = os.path.splitext(question_paper.filename or "")[1].lower()
+        if qp_ext not in ALLOWED_FILE_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported question paper format '{qp_ext}'. Allowed: {', '.join(sorted(ALLOWED_FILE_TYPES))}"
+            )
+        qp_bytes = await question_paper.read()
+        if len(qp_bytes) > MAX_UPLOAD_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Question paper too large ({len(qp_bytes) // (1024*1024)}MB). Maximum allowed: {MAX_UPLOAD_SIZE // (1024*1024)}MB"
+            )
+        question_paper_text = ocr_service.extract_question_paper_text(qp_bytes, question_paper.filename)
 
     # Create exam attempt record
     student_exam = StudentExam(
         student_id=student_id,
         exam_template_id=exam_template_id,
-        scanned_sheet_url=f"/storage/exams/{file.filename}",  # Mock storage URL
+        scanned_sheet_url=f"/storage/exams/{file.filename}",
         status="pending_ocr"
     )
     db.add(student_exam)
     db.flush()
 
-    # Transcribe student handwriting using Google HTR / Mock
-    extracted_text = ocr_service.transcribe_handwriting(file_bytes)
+    # Transcribe student handwriting using Google HTR / Mock (with filename for PDF detection)
+    extracted_text = ocr_service.transcribe_handwriting(file_bytes, filename=file.filename or "upload.png")
 
     # Automatically parse raw text into individual question responses.
-    # In a full production implementation, bounding box analysis separates questions.
-    # Here we split by Q1, Q2, Q3 headers as processed by the OCR engine.
     answers_dict = {}
     lines = extracted_text.split("\n")
     current_q = None
@@ -101,12 +137,10 @@ async def upload_handwritten_exam(
     # Write digitized answers into base table
     for q_no_str, text in answers_dict.items():
         try:
-            # Clean number from string (e.g., 'Q1' -> 1)
             q_num = int("".join(filter(str.isdigit, q_no_str)))
         except ValueError:
             q_num = 1
         
-        # Match topic tag from rubric template
         topic_id = None
         for q_rubric in template.rubric_json:
             if q_rubric.get("q_no") == q_num:
@@ -124,11 +158,17 @@ async def upload_handwritten_exam(
     student_exam.status = "ocr_completed"
     db.commit()
 
-    return {
+    response = {
         "student_exam_id": student_exam.id,
         "status": student_exam.status,
-        "extracted_answers": answers_dict
+        "extracted_answers": answers_dict,
+        "file_type": ans_ext,
+        "file_size_kb": round(len(file_bytes) / 1024, 1)
     }
+    if question_paper_text:
+        response["question_paper_extracted"] = question_paper_text[:2000]  # Limit preview length
+    
+    return response
 
 @router.post("/exams/{id}/grade")
 def trigger_ai_rubric_grading(id: str, db: Session = Depends(get_db)):

@@ -21,6 +21,8 @@ function DemoStudentProfile() {
   const [uploadingExam, setUploadingExam] = useState(false)
   const [examResult, setExamResult] = useState(null)
   const [uploadError, setUploadError] = useState(null)
+  const [questionPaperFile, setQuestionPaperFile] = useState(null)
+  const [answerSheetFile, setAnswerSheetFile] = useState(null)
 
   const [uploadingSports, setUploadingSports] = useState(false)
   const [sportsResult, setSportsResult] = useState(null)
@@ -167,10 +169,57 @@ function DemoStudentProfile() {
     return String(detail)
   }
 
+  // --- File format validation ---
+  const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/tiff', 'image/webp', 'application/pdf']
+  const MAX_FILE_SIZE = 25 * 1024 * 1024 // 25 MB
+
+  const getFileExtLabel = (file) => {
+    if (!file) return ''
+    const ext = file.name.split('.').pop().toUpperCase()
+    return ext
+  }
+
+  const validateFile = (file, label) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      throw new Error(`${label}: Unsupported format "${file.type}". Use PNG, JPEG, or PDF.`)
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      throw new Error(`${label}: File too large (${(file.size / (1024*1024)).toFixed(1)}MB). Maximum 25MB allowed.`)
+    }
+  }
+
   // --- Handlers for uploads ---
-  const handleExamUpload = async (e) => {
+  const handleAnswerSheetSelect = (e) => {
     const file = e.target.files[0]
     if (!file) return
+    try {
+      validateFile(file, 'Answer Sheet')
+      setAnswerSheetFile(file)
+      setUploadError(null)
+    } catch (err) {
+      setUploadError(err.message)
+      setAnswerSheetFile(null)
+    }
+  }
+
+  const handleQuestionPaperSelect = (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    try {
+      validateFile(file, 'Question Paper')
+      setQuestionPaperFile(file)
+      setUploadError(null)
+    } catch (err) {
+      setUploadError(err.message)
+      setQuestionPaperFile(null)
+    }
+  }
+
+  const handleExamSubmit = async () => {
+    if (!answerSheetFile) {
+      setUploadError('Please select an answer sheet file to upload.')
+      return
+    }
 
     setUploadingExam(true)
     setExamResult(null)
@@ -178,7 +227,10 @@ function DemoStudentProfile() {
 
     const formData = new FormData()
     formData.append("student_id", selectedStudentId)
-    formData.append("file", file)
+    formData.append("file", answerSheetFile)
+    if (questionPaperFile) {
+      formData.append("question_paper", questionPaperFile)
+    }
 
     try {
       // Step 1: Upload and Transcribe
@@ -200,11 +252,17 @@ function DemoStudentProfile() {
         extracted: uploadData.extracted_answers,
         score: gradeData.total_score_awarded,
         max: gradeData.max_score,
-        status: gradeData.status
+        status: gradeData.status,
+        fileType: uploadData.file_type,
+        fileSizeKb: uploadData.file_size_kb,
+        questionPaperText: uploadData.question_paper_extracted || null
       })
 
-      // Step 3: Refresh student diagnostic metrics to display on graphs
+      // Step 3: Refresh student diagnostic metrics
       fetchStudentData(selectedStudentId)
+      // Reset file selections after successful upload
+      setAnswerSheetFile(null)
+      setQuestionPaperFile(null)
     } catch (err) {
       console.error(err)
       setUploadError(err.message)
@@ -639,59 +697,146 @@ function DemoStudentProfile() {
         {/* Phase 2 Interactive Diagnostic Uploader Center */}
         <div className="interactive-uploaders" style={{ marginTop: '40px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', clear: 'both' }}>
           
-          {/* HTR Scanned Exam Uploader */}
+          {/* HTR Scanned Exam Uploader — Dual Zone */}
           <div className="glass-card insights-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <h3 className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', color: 'var(--primary-light)' }}>
-                📄 CBSE Answer Sheet Scanner (HTR)
+                📄 CBSE Exam Scanner & AI Grader
               </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '13.5px', marginBottom: '20px', lineHeight: '1.4' }}>
-                Upload a scanned image (JPEG/PNG) of a handwritten student answer sheet. ASTRA cleans the paper using OpenCV, extracts handwriting via Google Cloud Vision OCR, and grades it against the official CBSE rubric!
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13.5px', marginBottom: '16px', lineHeight: '1.4' }}>
+                Upload the question paper and student's handwritten answer sheet. ASTRA reads handwriting via OCR, matches it against the question paper, and grades using AI.
               </p>
-              
-              <div 
-                style={{
-                  border: '2px dashed var(--border-light)',
-                  borderRadius: '12px',
-                  padding: '30px 20px',
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  background: 'rgba(255,255,255,0.01)',
-                  transition: 'all 0.3s ease',
-                  position: 'relative'
-                }}
-                onMouseOver={(e) => { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.background = 'rgba(99,102,241,0.04)'; }}
-                onMouseOut={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; e.currentTarget.style.background = 'rgba(255,255,255,0.01)'; }}
-                onClick={() => document.getElementById('academic-file-input').click()}
-              >
-                <input 
-                  id="academic-file-input"
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={handleExamUpload}
-                />
-                <span style={{ fontSize: '40px', display: 'block', marginBottom: '10px' }}>📤</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: '600', display: 'block', fontSize: '14px' }}>
-                  Select or Drop Handwritten Sheet
-                </span>
-                <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                  Supports PNG, JPG, JPEG (Max 10MB)
+
+              {/* Format badges */}
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '18px', flexWrap: 'wrap' }}>
+                {['PNG', 'JPG', 'JPEG', 'PDF', 'BMP', 'TIFF', 'WebP'].map(fmt => (
+                  <span key={fmt} style={{
+                    padding: '3px 10px',
+                    borderRadius: '20px',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    background: fmt === 'PDF' ? 'rgba(239,68,68,0.15)' : 'rgba(99,102,241,0.12)',
+                    color: fmt === 'PDF' ? '#fca5a5' : 'var(--primary-light)',
+                    border: `1px solid ${fmt === 'PDF' ? 'rgba(239,68,68,0.25)' : 'rgba(99,102,241,0.2)'}`,
+                    letterSpacing: '0.5px'
+                  }}>
+                    {fmt}
+                  </span>
+                ))}
+                <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '600', background: 'rgba(16,185,129,0.12)', color: 'var(--accent-green-light)', border: '1px solid rgba(16,185,129,0.2)' }}>
+                  Max 25 MB
                 </span>
               </div>
 
-              {/* Uploading State */}
-              {uploadingExam && (
-                <div style={{ marginTop: '20px', padding: '15px', background: 'rgba(99,102,241,0.1)', borderRadius: '8px', borderLeft: '4px solid var(--primary)' }}>
-                  <span style={{ color: 'var(--text-primary)', fontSize: '14px', fontWeight: '500' }}>
-                    ⏳ Cleaning paper & running handwriting HTR OCR...
+              {/* Two-zone upload grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+                
+                {/* Zone 1: Question Paper (Optional) */}
+                <div
+                  style={{
+                    border: `2px dashed ${questionPaperFile ? 'var(--accent-green)' : 'rgba(255,255,255,0.08)'}`,
+                    borderRadius: '12px',
+                    padding: '20px 14px',
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    background: questionPaperFile ? 'rgba(16,185,129,0.05)' : 'rgba(255,255,255,0.01)',
+                    transition: 'all 0.3s ease'
+                  }}
+                  onMouseOver={(e) => { if (!questionPaperFile) { e.currentTarget.style.borderColor = 'var(--amber)'; e.currentTarget.style.background = 'rgba(245,158,11,0.04)'; }}}
+                  onMouseOut={(e) => { if (!questionPaperFile) { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; e.currentTarget.style.background = 'rgba(255,255,255,0.01)'; }}}
+                  onClick={() => document.getElementById('question-paper-input').click()}
+                >
+                  <input
+                    id="question-paper-input"
+                    type="file"
+                    accept="image/*,.pdf"
+                    style={{ display: 'none' }}
+                    onChange={handleQuestionPaperSelect}
+                  />
+                  <span style={{ fontSize: '28px', display: 'block', marginBottom: '8px' }}>
+                    {questionPaperFile ? '✅' : '📋'}
+                  </span>
+                  <span style={{ color: 'var(--text-primary)', fontWeight: '600', display: 'block', fontSize: '13px' }}>
+                    {questionPaperFile ? questionPaperFile.name : 'Question Paper'}
+                  </span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block', marginTop: '4px' }}>
+                    {questionPaperFile 
+                      ? `${getFileExtLabel(questionPaperFile)} • ${(questionPaperFile.size / 1024).toFixed(0)} KB`
+                      : 'Optional — Helps AI grade more accurately'
+                    }
                   </span>
                 </div>
-              )}
+
+                {/* Zone 2: Answer Sheet (Required) */}
+                <div
+                  style={{
+                    border: `2px dashed ${answerSheetFile ? 'var(--accent-green)' : 'var(--border-light)'}`,
+                    borderRadius: '12px',
+                    padding: '20px 14px',
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    background: answerSheetFile ? 'rgba(16,185,129,0.05)' : 'rgba(255,255,255,0.01)',
+                    transition: 'all 0.3s ease'
+                  }}
+                  onMouseOver={(e) => { if (!answerSheetFile) { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.background = 'rgba(99,102,241,0.04)'; }}}
+                  onMouseOut={(e) => { if (!answerSheetFile) { e.currentTarget.style.borderColor = 'var(--border-light)'; e.currentTarget.style.background = 'rgba(255,255,255,0.01)'; }}}
+                  onClick={() => document.getElementById('academic-file-input').click()}
+                >
+                  <input
+                    id="academic-file-input"
+                    type="file"
+                    accept="image/*,.pdf"
+                    style={{ display: 'none' }}
+                    onChange={handleAnswerSheetSelect}
+                  />
+                  <span style={{ fontSize: '28px', display: 'block', marginBottom: '8px' }}>
+                    {answerSheetFile ? '✅' : '📝'}
+                  </span>
+                  <span style={{ color: 'var(--text-primary)', fontWeight: '600', display: 'block', fontSize: '13px' }}>
+                    {answerSheetFile ? answerSheetFile.name : 'Answer Sheet *'}
+                  </span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block', marginTop: '4px' }}>
+                    {answerSheetFile
+                      ? `${getFileExtLabel(answerSheetFile)} • ${(answerSheetFile.size / 1024).toFixed(0)} KB`
+                      : 'Required — Student\'s handwritten answers'
+                    }
+                  </span>
+                </div>
+              </div>
+
+              {/* Submit button */}
+              <button
+                onClick={handleExamSubmit}
+                disabled={!answerSheetFile || uploadingExam}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  cursor: (!answerSheetFile || uploadingExam) ? 'not-allowed' : 'pointer',
+                  fontWeight: '700',
+                  fontSize: '14px',
+                  background: (!answerSheetFile || uploadingExam)
+                    ? 'rgba(255,255,255,0.05)'
+                    : 'linear-gradient(135deg, var(--primary), var(--primary-light))',
+                  color: (!answerSheetFile || uploadingExam) ? 'var(--text-muted)' : '#fff',
+                  transition: 'all 0.3s ease',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                {uploadingExam ? (
+                  <>⏳ Processing — Cleaning, OCR, AI Grading...</>
+                ) : (
+                  <>🚀 Upload & Grade{questionPaperFile ? ' (with Question Paper)' : ''}</>
+                )}
+              </button>
 
               {/* Error Message */}
               {uploadError && (
-                <div style={{ marginTop: '20px', padding: '15px', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', color: 'var(--accent-red-light)', fontSize: '13.5px', borderLeft: '4px solid var(--accent-red)' }}>
+                <div style={{ marginTop: '14px', padding: '12px 15px', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', color: 'var(--accent-red-light)', fontSize: '13px', borderLeft: '4px solid var(--accent-red)' }}>
                   <strong>Error:</strong> {uploadError}
                 </div>
               )}
@@ -699,23 +844,47 @@ function DemoStudentProfile() {
 
             {/* Exam Grading Result Screen */}
             {examResult && (
-              <div style={{ marginTop: '25px', background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '10px', border: '1px solid var(--glass-border)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px', marginBottom: '15px' }}>
-                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>Grading Completed!</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--accent-green)' }}>
-                    Score: {examResult.score} / {examResult.max}
+              <div style={{ marginTop: '20px', background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '10px', border: '1px solid var(--glass-border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px', marginBottom: '15px' }}>
+                  <div>
+                    <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', display: 'block' }}>✨ Grading Completed!</span>
+                    {examResult.fileType && (
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        Format: {examResult.fileType.toUpperCase()} • Size: {examResult.fileSizeKb} KB
+                      </span>
+                    )}
+                  </div>
+                  <span style={{
+                    fontWeight: 'bold',
+                    fontSize: '18px',
+                    color: 'var(--accent-green)',
+                    background: 'rgba(16,185,129,0.1)',
+                    padding: '6px 16px',
+                    borderRadius: '20px'
+                  }}>
+                    {examResult.score} / {examResult.max}
                   </span>
                 </div>
                 
                 <div>
-                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontWeight: '600', fontSize: '13px', marginBottom: '5px' }}>Digitized Handwriting Text (OCR output):</span>
-                  <p style={{ background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '6px', fontSize: '13px', color: 'var(--text-secondary)', maxHeight: '100px', overflowY: 'auto', border: '1px solid rgba(255,255,255,0.04)', margin: 0, textAlign: 'left', fontFamily: 'monospace' }}>
+                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontWeight: '600', fontSize: '13px', marginBottom: '5px' }}>Digitized Handwriting (OCR):</span>
+                  <p style={{ background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '6px', fontSize: '13px', color: 'var(--text-secondary)', maxHeight: '100px', overflowY: 'auto', border: '1px solid rgba(255,255,255,0.04)', margin: 0, textAlign: 'left', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
                     {Object.entries(examResult.extracted).map(([q, txt]) => `[${q}] ${txt}`).join("\n")}
                   </p>
                 </div>
+
+                {/* Show question paper extraction if available */}
+                {examResult.questionPaperText && (
+                  <div style={{ marginTop: '12px' }}>
+                    <span style={{ color: 'var(--text-secondary)', display: 'block', fontWeight: '600', fontSize: '13px', marginBottom: '5px' }}>📋 Question Paper (Extracted):</span>
+                    <p style={{ background: 'rgba(0,0,0,0.15)', padding: '10px', borderRadius: '6px', fontSize: '12px', color: 'var(--text-muted)', maxHeight: '80px', overflowY: 'auto', border: '1px solid rgba(255,255,255,0.04)', margin: 0, textAlign: 'left', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
+                      {examResult.questionPaperText}
+                    </p>
+                  </div>
+                )}
                 
                 <p style={{ fontSize: '13px', color: 'var(--accent-green-light)', marginTop: '12px', margin: 0, textAlign: 'left' }}>
-                  ✓ Student profile metrics and CBSE radar chart successfully updated!
+                  ✓ Student profile metrics and CBSE radar chart updated!
                 </p>
               </div>
             )}
