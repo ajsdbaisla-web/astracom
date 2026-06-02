@@ -62,10 +62,21 @@ Your response must be written in professional Markdown format, including:
 
         try:
             if self.ai_provider == "gemini":
-                response = self.ai_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt
-                )
+                models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                response = None
+                last_ex = None
+                for m in models_to_try:
+                    try:
+                        response = self.ai_client.models.generate_content(
+                            model=m,
+                            contents=prompt
+                        )
+                        break
+                    except Exception as ex:
+                        last_ex = ex
+                        continue
+                if not response:
+                    raise last_ex or Exception("All Gemini models failed")
                 return response.text
             elif self.ai_provider == "openai":
                 response = self.ai_client.chat.completions.create(
@@ -105,10 +116,21 @@ Your response must be written in beautiful Markdown format, including:
 
         try:
             if self.ai_provider == "gemini":
-                response = self.ai_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt
-                )
+                models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                response = None
+                last_ex = None
+                for m in models_to_try:
+                    try:
+                        response = self.ai_client.models.generate_content(
+                            model=m,
+                            contents=prompt
+                        )
+                        break
+                    except Exception as ex:
+                        last_ex = ex
+                        continue
+                if not response:
+                    raise last_ex or Exception("All Gemini models failed")
                 return response.text
             elif self.ai_provider == "openai":
                 response = self.ai_client.chat.completions.create(

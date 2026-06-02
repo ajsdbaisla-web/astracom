@@ -23,6 +23,7 @@ function DemoStudentProfile() {
   const [uploadError, setUploadError] = useState(null)
   const [questionPaperFile, setQuestionPaperFile] = useState(null)
   const [answerSheetFile, setAnswerSheetFile] = useState(null)
+  const [showRemedialModal, setShowRemedialModal] = useState(false)
 
   const [uploadingSports, setUploadingSports] = useState(false)
   const [sportsResult, setSportsResult] = useState(null)
@@ -255,7 +256,8 @@ function DemoStudentProfile() {
         status: gradeData.status,
         fileType: uploadData.file_type,
         fileSizeKb: uploadData.file_size_kb,
-        questionPaperText: uploadData.question_paper_extracted || null
+        questionPaperText: uploadData.question_paper_extracted || null,
+        remedialHandout: gradeData.remedial_handout || null
       })
 
       // Step 3: Refresh student diagnostic metrics
@@ -883,8 +885,31 @@ function DemoStudentProfile() {
                   </div>
                 )}
                 
+                {examResult.remedialHandout && (
+                  <div style={{ marginTop: '15px' }}>
+                    <button 
+                      type="button"
+                      className="btn-primary" 
+                      style={{ 
+                        width: '100%', 
+                        padding: '10px', 
+                        fontSize: '13px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center', 
+                        gap: '8px',
+                        background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
+                        boxShadow: 'var(--shadow-glow)'
+                      }}
+                      onClick={() => setShowRemedialModal(true)}
+                    >
+                      📖 View AI Personalized Remedial Booklet
+                    </button>
+                  </div>
+                )}
+                
                 <p style={{ fontSize: '13px', color: 'var(--accent-green-light)', marginTop: '12px', margin: 0, textAlign: 'left' }}>
-                  ✓ Student profile metrics and CBSE radar chart updated!
+                  ✓ Student profile metrics, CBSE radar chart, and AI study booklet updated!
                 </p>
               </div>
             )}
@@ -969,8 +994,64 @@ function DemoStudentProfile() {
             )}
           </div>
 
-        </div>
+      {/* AI Handout Generator Visual Overlay */}
+      {showRemedialModal && examResult && examResult.remedialHandout && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(10, 10, 15, 0.95)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px'
+        }}>
+          <div className="glass-card" style={{
+            width: '100%',
+            maxWidth: '800px',
+            maxHeight: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '30px',
+            border: '1px solid var(--primary-light)',
+            boxShadow: 'var(--shadow-glow)',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '15px', marginBottom: '20px' }}>
+              <h2 style={{ color: 'var(--text-primary)', margin: 0, fontSize: '20px' }}>🧠 ASTRA AI Personalized Remedial Study Booklet</h2>
+              <button 
+                style={{ background: 'transparent', border: 'none', color: 'var(--accent-red-light)', fontSize: '24px', cursor: 'pointer' }}
+                onClick={() => setShowRemedialModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+            
+            <div style={{ textAlign: 'left', color: 'var(--text-secondary)', lineHeight: '1.6', fontSize: '14.5px', overflowY: 'auto', maxHeight: '60vh', paddingRight: '10px' }}>
+              <pre style={{
+                whiteSpace: 'pre-wrap',
+                fontFamily: 'system-ui, -apple-system, sans-serif',
+                margin: 0
+              }}>
+                {examResult.remedialHandout}
+              </pre>
+            </div>
 
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px', marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '15px' }}>
+              <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }} onClick={() => window.print()}>
+                🖨️ Print Booklet
+              </button>
+              <button className="btn-primary" style={{ padding: '8px 16px', fontSize: '13px' }} onClick={() => setShowRemedialModal(false)}>
+                Close Booklet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      </div>
       </div>
     </div>
   )

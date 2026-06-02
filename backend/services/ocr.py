@@ -207,7 +207,7 @@ class HTRGradingService:
             print(f"[ERROR] Question paper extraction failed: {e}")
             return f"Error extracting question paper: {str(e)}"
 
-    def grade_answer_with_ai(self, question_text: str, student_answer: str, rubric: str, max_marks: float) -> Dict[str, Any]:
+    def grade_answer_with_ai(self, question_text: str, student_answer: str, rubric: str, max_marks: float, question_paper_context: Optional[str] = None) -> Dict[str, Any]:
         """
         Runs LLM evaluation (Gemini or OpenAI) to grade a student's answer based on a CBSE rubric.
         Maps the results to score details, explanations, and concepts missed.
@@ -215,9 +215,14 @@ class HTRGradingService:
         if not self.ai_enabled or not student_answer:
             return self._mock_ai_grading(question_text, student_answer, rubric, max_marks)
 
+        # Build context from question paper if present
+        qp_context_str = ""
+        if question_paper_context:
+            qp_context_str = f"\nAdditional Context (Extracted Question Paper Text):\n{question_paper_context}\n"
+
         prompt = f"""
 You are an expert CBSE Board School Examiner. Grade the following student's handwritten answer (transcribed via OCR) against the official Answer Key / Rubric.
-
+{qp_context_str}
 Question: {question_text}
 Max Marks: {max_marks}
 Grading Rubric / Reference Answer:
@@ -240,14 +245,25 @@ Provide your response strictly in the following JSON format:
 
         try:
             if self.ai_provider == "gemini":
-                # Use Google GenAI SDK (Gemini 2.5 Flash is ideal and extremely fast)
-                response = self.ai_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json"
-                    )
-                )
+                # Fallback sequence of Gemini models to guarantee success and robustness
+                models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                response = None
+                last_ex = None
+                for m in models_to_try:
+                    try:
+                        response = self.ai_client.models.generate_content(
+                            model=m,
+                            contents=prompt,
+                            config=types.GenerateContentConfig(
+                                response_mime_type="application/json"
+                            )
+                        )
+                        break
+                    except Exception as ex:
+                        last_ex = ex
+                        continue
+                if not response:
+                    raise last_ex or Exception("All Gemini models failed")
                 result = json.loads(response.text)
                 return result
                 
