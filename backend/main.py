@@ -49,8 +49,22 @@ def startup_event():
     from database import engine, Base
     from models import School
     from database import SessionLocal
+    from services.vision_client import create_vision_client
+
     # Create all tables
     Base.metadata.create_all(bind=engine)
+
+    _, vision_status = create_vision_client()
+    if vision_status.get("enabled"):
+        print(
+            f"[STARTUP] Google Cloud Vision OCR ready "
+            f"(project={vision_status.get('project_id')})."
+        )
+    else:
+        print(
+            "[STARTUP] Google Cloud Vision OCR not configured — "
+            f"reason: {vision_status.get('error')}"
+        )
     # Check if already seeded
     db = SessionLocal()
     try:

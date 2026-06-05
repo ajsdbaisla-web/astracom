@@ -10,7 +10,7 @@ import './DemoTeacherDashboard.css'
 
 function DemoTeacherDashboard() {
   // Navigation & View state
-  const [activeView, setActiveView] = useState('classList') // 'classList' or 'studentProfile'
+  const [activeView, setActiveView] = useState('classList') // 'classList', 'inbox', or 'studentProfile'
   const [selectedStudentId, setSelectedStudentId] = useState(null)
 
   // School registry states
@@ -41,6 +41,13 @@ function DemoTeacherDashboard() {
   const [handoutContent, setHandoutContent] = useState(null)
   const [generatingHandout, setGeneratingHandout] = useState(false)
   const [handoutTitle, setHandoutTitle] = useState('')
+
+  // Teacher approval inbox
+  const [pendingInsights, setPendingInsights] = useState([])
+  const [inboxLoading, setInboxLoading] = useState(false)
+  const [selectedInsight, setSelectedInsight] = useState(null)
+  const [reviewText, setReviewText] = useState('')
+  const [insightActionLoading, setInsightActionLoading] = useState(false)
 
   // 1. Fetch schools list on mount
   useEffect(() => {
@@ -106,6 +113,65 @@ function DemoTeacherDashboard() {
   useEffect(() => {
     fetchDashboardData(selectedSchoolId)
   }, [selectedSchoolId])
+
+  const fetchPendingInsights = () => {
+    setInboxLoading(true)
+    fetch(`${API_URL}/academic/insights/pending`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setPendingInsights(Array.isArray(data) ? data : []))
+      .catch(() => setPendingInsights([]))
+      .finally(() => setInboxLoading(false))
+  }
+
+  useEffect(() => {
+    fetchPendingInsights()
+  }, [])
+
+  const openInsightReview = (insight) => {
+    setSelectedInsight(insight)
+    setReviewText(insight.ai_draft_text || '')
+    setActiveView('inbox')
+  }
+
+  const handleApproveInsight = async () => {
+    if (!selectedInsight) return
+    setInsightActionLoading(true)
+    try {
+      const res = await fetch(`${API_URL}/academic/insights/${selectedInsight.id}/approve`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ final_published_text: reviewText }),
+      })
+      if (!res.ok) throw new Error('Failed to approve insight')
+      setSelectedInsight(null)
+      setReviewText('')
+      fetchPendingInsights()
+      if (activeView === 'inbox' && pendingInsights.length <= 1) {
+        setActiveView('classList')
+      }
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setInsightActionLoading(false)
+    }
+  }
+
+  const handleRejectInsight = async (insightId) => {
+    setInsightActionLoading(true)
+    try {
+      const res = await fetch(`${API_URL}/academic/insights/${insightId}/reject`, { method: 'PATCH' })
+      if (!res.ok) throw new Error('Failed to reject insight')
+      if (selectedInsight?.id === insightId) {
+        setSelectedInsight(null)
+        setReviewText('')
+      }
+      fetchPendingInsights()
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setInsightActionLoading(false)
+    }
+  }
 
   const useMockDashboardFallback = (schoolId) => {
     const selectedSchool = schoolsList.find(s => s.id === schoolId) || schoolsList[0]
@@ -438,10 +504,10 @@ Think of coordinate geometry like mapping coordinates in a graph game...
         <div className="container">
           <div className="teacher-banner-content">
             <div>
-              <span className="demo-badge">👨‍🏫 Live Science Console Dashboard</span>
-              <h1 className="banner-title">{dashboardData.className} Science Overview</h1>
+              <span className="demo-badge">Teacher demo</span>
+              <h1 className="banner-title">{dashboardData.className}</h1>
               <p className="banner-subtitle">
-                Comprehensive class student records, custom curriculum analysis, and direct HTR grading analytics.
+                Review class performance, approve AI remedial drafts, and manage your student roster.
               </p>
               
               {/* Dynamic Board selector */}
@@ -503,7 +569,111 @@ Think of coordinate geometry like mapping coordinates in a graph game...
       </div>
 
       <div className="container teacher-content">
-        {activeView === 'classList' ? (
+        {activeView !== 'studentProfile' && (
+          <div className="dash-tabs">
+            <button
+              type="button"
+              className={`dash-tab ${activeView === 'classList' ? 'active' : ''}`}
+              onClick={() => { setActiveView('classList'); setSelectedInsight(null) }}
+            >
+              Class overview
+            </button>
+            <button
+              type="button"
+              className={`dash-tab ${activeView === 'inbox' ? 'active' : ''}`}
+              onClick={() => setActiveView('inbox')}
+            >
+              Approval inbox
+              {pendingInsights.length > 0 && (
+                <span className="tab-count">{pendingInsights.length}</span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {activeView === 'inbox' ? (
+          <div className="glass-card inbox-review-panel">
+            <h3 className="chart-title">AI remedial drafts awaiting your review</h3>
+            <p className="chart-subtitle">
+              Edit the message if needed, then approve to send it to the student or reject to discard.
+            </p>
+
+            {inboxLoading ? (
+              <div className="empty-inbox">Loading inbox...</div>
+            ) : pendingInsights.length === 0 ? (
+              <div className="empty-inbox">
+                <p>No pending drafts right now.</p>
+                <p style={{ marginTop: 8, fontSize: '0.9rem' }}>
+                  Grade a student exam from the Student demo to create a new AI draft.
+                </p>
+              </div>
+            ) : (
+              <div className="inbox-list" style={{ marginTop: 20 }}>
+                {pendingInsights.map((insight) => (
+                  <div className="inbox-item" key={insight.id}>
+                    <div className="inbox-item-main">
+                      <h4>{insight.student_name}</h4>
+                      <p>Submitted {new Date(insight.created_at).toLocaleString()}</p>
+                      <div className="inbox-preview">{insight.ai_draft_text}</div>
+                    </div>
+                    <div className="inbox-actions">
+                      <button
+                        type="button"
+                        className="btn-reject"
+                        disabled={insightActionLoading}
+                        onClick={() => handleRejectInsight(insight.id)}
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-approve"
+                        disabled={insightActionLoading}
+                        onClick={() => openInsightReview(insight)}
+                      >
+                        Review &amp; approve
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedInsight && (
+              <div style={{ marginTop: 28, paddingTop: 24, borderTop: '1px solid var(--border-light)' }}>
+                <h4 style={{ color: 'var(--text-primary)', marginBottom: 4 }}>
+                  Reviewing draft for {selectedInsight.student_name}
+                </h4>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: 0 }}>
+                  Make any edits below before publishing to the student.
+                </p>
+                <textarea
+                  className="inbox-review-textarea"
+                  value={reviewText}
+                  onChange={(e) => setReviewText(e.target.value)}
+                />
+                <div className="inbox-actions">
+                  <button
+                    type="button"
+                    className="btn-reject"
+                    disabled={insightActionLoading}
+                    onClick={() => handleRejectInsight(selectedInsight.id)}
+                  >
+                    Reject draft
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-approve"
+                    disabled={insightActionLoading || !reviewText.trim()}
+                    onClick={handleApproveInsight}
+                  >
+                    {insightActionLoading ? 'Publishing...' : 'Approve & publish to student'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : activeView === 'classList' ? (
           /* ================= VIEW 1: CLASS LIST ================= */
           <>
             {/* KPI Ribbon */}
@@ -634,10 +804,28 @@ Think of coordinate geometry like mapping coordinates in a graph game...
               </div>
             </div>
 
+            {pendingInsights.length > 0 && (
+              <div className="glass-card" style={{ padding: '18px 20px', marginBottom: 20, borderLeft: '4px solid var(--primary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <strong style={{ color: 'var(--text-primary)' }}>
+                      {pendingInsights.length} AI draft{pendingInsights.length > 1 ? 's' : ''} need your review
+                    </strong>
+                    <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      Students are waiting for approved remedial guidance.
+                    </p>
+                  </div>
+                  <button type="button" className="btn-primary" style={{ padding: '8px 16px' }} onClick={() => setActiveView('inbox')}>
+                    Open inbox
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Standard Dashboard Analytics Charts below for Class view */}
             <div className="dash-row">
               <div className="glass-card dash-card">
-                <h3 className="chart-title">📊 Dynamic Subject averages</h3>
+                <h3 className="chart-title">Subject averages</h3>
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={[
                     { subject: 'Math', average: dashboardData.subjectAverages['Mathematics'] },
@@ -665,7 +853,7 @@ Think of coordinate geometry like mapping coordinates in a graph game...
               </div>
 
               <div className="glass-card dash-card">
-                <h3 className="chart-title">📈 Performance breakdown</h3>
+                <h3 className="chart-title">Performance breakdown</h3>
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
@@ -699,8 +887,8 @@ Think of coordinate geometry like mapping coordinates in a graph game...
 
             {/* Weak Topics Heatmap */}
             <div className="glass-card">
-              <h3 className="chart-title">🔥 Top Science syllabus gaps flagged</h3>
-              <p className="chart-subtitle">Chapters with high failure rates (class scores below 60%) mapped directly from Google HTR OCR scanned answer sheets</p>
+              <h3 className="chart-title">Top syllabus gaps</h3>
+              <p className="chart-subtitle">Chapters where students scored below 60% on scanned papers</p>
               <div className="weak-topics-grid">
                 {dashboardData.topWeakTopics.slice(0, 3).map((topic, idx) => (
                   <div className="weak-topic-card" key={idx}>

@@ -29,6 +29,11 @@ backend/**/__pycache__/
 # Database (auto-seeded on deploy)
 backend/*.db
 
+# Google Cloud service account keys (never commit)
+google-credentials.json
+*-credentials.json
+backend/google-credentials.json
+
 # Generated docs
 generate_docx.py
 ASTRA_Product_Overview_Konark_Vidyapeeth.docx

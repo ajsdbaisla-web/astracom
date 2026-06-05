@@ -5,8 +5,14 @@ import {
   CartesianGrid, Legend, BarChart, Bar, Cell
 } from 'recharts'
 import { students } from '../data/mockData'
-import { getInitials, stringToColor, getScoreColor, getScoreLabel, calculateRank } from '../utils/helpers'
-import ProgressRing from '../components/ProgressRing'
+import { getInitials, stringToColor, getScoreColor } from '../utils/helpers'
+import {
+  resolveStudentListIndex,
+  mergeAcademicProfile,
+  mergeSportsProfile,
+  buildDemoAcademicProfile,
+  buildDemoSportsProfile,
+} from '../utils/studentProfile'
 import API_URL from '../config/api'
 import './DemoStudentProfile.css'
 
@@ -28,6 +34,13 @@ function DemoStudentProfile() {
   const [uploadingSports, setUploadingSports] = useState(false)
   const [sportsResult, setSportsResult] = useState(null)
   const [sportsError, setSportsError] = useState(null)
+
+  // Remedial solutions (Gemini 2.5 Flash)
+  const [remedialSolutions, setRemedialSolutions] = useState([])
+  const [remedialLoading, setRemedialLoading] = useState(false)
+  const [generatingRemedial, setGeneratingRemedial] = useState(false)
+  const [remedialError, setRemedialError] = useState(null)
+  const [liveRemedial, setLiveRemedial] = useState(null)
 
   // 1. Fetch Students List from Backend on Mount
   useEffect(() => {
@@ -61,101 +74,108 @@ function DemoStudentProfile() {
     setSelectedStudentId(formattedMock[0].id)
   }
 
-  // Unified data fetch helper to sync all charts in real-time
-  const fetchStudentData = (studentId) => {
-    if (studentId === null) return
+  const applyStudentProfiles = (studentId, acadData = {}, sportsData = {}) => {
+    const studentInfo = studentList.find((s) => String(s.id) === String(studentId)) || { id: studentId }
+    const listIndex = resolveStudentListIndex(studentId, studentList)
+
+    setActiveAcademic(mergeAcademicProfile(acadData, studentInfo, listIndex))
+    setActiveSports(mergeSportsProfile(sportsData, studentInfo, listIndex))
+  }
+
+  const fetchStudentData = async (studentId) => {
+    if (studentId === null || studentId === undefined) return
     setLoading(true)
+    setExamResult(null)
+    setSportsResult(null)
 
-    // Check if ID is numeric (mock) or UUID (backend)
-    const isMockId = typeof studentId === 'number'
+    const studentInfo = studentList.find((s) => String(s.id) === String(studentId)) || { id: studentId }
+    const listIndex = resolveStudentListIndex(studentId, studentList)
+    const useOfflineOnly = studentList.length > 0 && String(studentId).startsWith('mock-')
 
-    if (isMockId) {
-      useMockFallback(studentId)
+    if (useOfflineOnly) {
+      setActiveAcademic(buildDemoAcademicProfile(studentInfo, listIndex))
+      setActiveSports(buildDemoSportsProfile(studentInfo, listIndex))
       setLoading(false)
       return
     }
 
-    // Reset upload status summaries for the new student
-    setExamResult(null)
-    setSportsResult(null)
-
-    // Try fetching live data
-    const fetchAcademic = fetch(`${API_URL}/academic/students/${studentId}/profile`).then(res => res.json())
-    const fetchSports = fetch(`${API_URL}/sports/${studentId}/profile`).then(res => res.json())
-
-    Promise.all([fetchAcademic, fetchSports])
-      .then(([acadData, sportsData]) => {
-        if (acadData.student_name && sportsData.student_name) {
-          setActiveAcademic(acadData)
-          setActiveSports(sportsData)
-        } else {
-          useMockFallback(studentId)
-        }
-        setLoading(false)
-      })
-      .catch(err => {
-        console.warn('[INFO] Backend detail failed, falling back to mockData:', err)
-        useMockFallback(studentId)
-        setLoading(false)
-      })
+    try {
+      const [acadRes, sportsRes] = await Promise.all([
+        fetch(`${API_URL}/academic/students/${studentId}/profile`),
+        fetch(`${API_URL}/sports/${studentId}/profile`),
+      ])
+      const acadData = acadRes.ok ? await acadRes.json() : {}
+      const sportsData = sportsRes.ok ? await sportsRes.json() : {}
+      applyStudentProfiles(studentId, acadData, sportsData)
+    } catch (err) {
+      console.warn('[INFO] Backend detail failed, using per-student demo profile:', err)
+      applyStudentProfiles(studentId, {}, {})
+    } finally {
+      setLoading(false)
+    }
   }
 
-  // 2. Fetch specific student details when selectedStudentId changes
   useEffect(() => {
-    fetchStudentData(selectedStudentId)
-  }, [selectedStudentId])
+    if (selectedStudentId !== null) {
+      setLiveRemedial(null)
+      fetchStudentData(selectedStudentId)
+      fetchRemedialSolutions(selectedStudentId)
+    }
+  }, [selectedStudentId, studentList])
 
-  const useMockFallback = (id) => {
-    const mockStud = students.find(s => s.id === id) || students[0]
-    
-    setActiveAcademic({
-      student_name: mockStud.name,
-      class_grade: mockStud.class.split('-')[0] || '10',
-      section: mockStud.class.split('-')[1] || 'A',
-      roll_no: mockStud.rollNo,
-      attendance: mockStud.attendance,
-      academic_averages: {
-        'Math': mockStud.academic.math,
-        'Science': mockStud.academic.science,
-        'English': mockStud.academic.english,
-        'Hindi': mockStud.academic.hindi,
-        'Social St.': mockStud.academic.socialStudies
-      },
-      weak_points: mockStud.weakPoints.map(wp => ({
-        topic: wp,
-        subject: 'General',
-        score: 55,
-        tip: 'Focus on solving sample questions and conceptual formulas.'
-      })),
-      monthly_trend: mockStud.monthlyTrend || [],
-      math_topics: mockStud.topicBreakdown?.math || []
-    })
-    
-    setActiveSports({
-      student_name: mockStud.name,
-      sports_metrics: {
-        'Running': mockStud.sports.running,
-        'Cricket': mockStud.sports.cricket,
-        'Yoga': mockStud.sports.yoga,
-        'Kabaddi': mockStud.sports.kabaddi
-      },
-      percentile_ranks: {
-        'running': 82.5,
-        'cricket': 78.0,
-        'yoga': 65.0,
-        'kabaddi': 72.5
-      },
-      latest_run: {
-        dist_km: 1.2,
-        duration_min: 8.5,
-        avg_hr: 142.5,
-        vo2_max: 44.8
-      },
-      latest_run_telemetry: mockStud.monthlyTrend || [], 
-      latest_pose_form_score: 95.0,
-      latest_pose_feedback: { form_feedback: "Stance looks very balanced. Keep up the good form!" }
-    })
+  const fetchRemedialSolutions = async (studentId) => {
+    if (!studentId) return
+    setRemedialLoading(true)
+    setRemedialError(null)
+    try {
+      const res = await fetch(`${API_URL}/academic/students/${studentId}/remedial`)
+      if (!res.ok) throw new Error('Could not load remedial solutions')
+      const data = await res.json()
+      setRemedialSolutions(data.solutions || [])
+    } catch (err) {
+      setRemedialSolutions([])
+      setRemedialError(err.message)
+    } finally {
+      setRemedialLoading(false)
+    }
   }
+
+  const handleGenerateRemedial = async () => {
+    if (!selectedStudentId) return
+    setGeneratingRemedial(true)
+    setRemedialError(null)
+    setLiveRemedial(null)
+
+    const weakSubject = activeAcademic?.weak_points?.[0]?.subject || 'Science'
+
+    try {
+      const res = await fetch(
+        `${API_URL}/academic/students/${selectedStudentId}/remedial/generate?subject_name=${encodeURIComponent(weakSubject)}`,
+        { method: 'POST' }
+      )
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Remedial generation failed')
+
+      setLiveRemedial({
+        content: data.handout,
+        model: data.model || 'gemini-2.5-flash',
+        aiEnabled: data.ai_enabled,
+        weakTopics: data.weak_topics || [],
+      })
+    } catch (err) {
+      setRemedialError(err.message)
+    } finally {
+      setGeneratingRemedial(false)
+    }
+  }
+
+  const approvedRemedial = remedialSolutions.filter((s) => s.status === 'approved' && s.content)
+  const pendingRemedial = remedialSolutions.filter((s) => s.status === 'pending')
+  const displayRemedialContent = liveRemedial?.content
+    || approvedRemedial[0]?.content
+    || null
+  const displayRemedialModel = liveRemedial?.model
+    || (approvedRemedial.length ? 'gemini-2.5-flash' : null)
 
   // Helper to format API error detail objects/lists cleanly
   const getErrorMessage = (detail, defaultMsg) => {
@@ -256,9 +276,17 @@ function DemoStudentProfile() {
         status: gradeData.status,
         fileType: uploadData.file_type,
         fileSizeKb: uploadData.file_size_kb,
+        ocrEngine: uploadData.ocr_engine || 'demo',
+        visionEnabled: uploadData.vision_enabled || false,
         questionPaperText: uploadData.question_paper_extracted || null,
-        remedialHandout: gradeData.remedial_handout || null
+        insightId: gradeData.insight_id || null,
+        insightStatus: gradeData.insight_status || 'pending',
+        remedialHandout: gradeData.ai_draft_text || gradeData.remedial_handout || null,
+        remedialModel: gradeData.remedial_model || 'gemini-2.5-flash',
+        remedialAiEnabled: gradeData.remedial_ai_enabled || false,
       })
+
+      fetchRemedialSolutions(selectedStudentId)
 
       // Step 3: Refresh student diagnostic metrics
       fetchStudentData(selectedStudentId)
@@ -390,10 +418,10 @@ function DemoStudentProfile() {
         <div className="container">
           <div className="banner-content">
             <div className="banner-left">
-              <span className="demo-badge">🎓 Live Student Dashboard</span>
-              <h1 className="banner-title">Student 360° Diagnostics</h1>
+              <span className="demo-badge">Student demo</span>
+              <h1 className="banner-title">Your learning snapshot</h1>
               <p className="banner-subtitle">
-                Academic scanner OCR and smartwatch activity logs mapped to national benchmarks
+                Pick a student to see their scores, weak chapters, and upload a test for AI grading.
               </p>
             </div>
             <div className="banner-right">
@@ -414,7 +442,7 @@ function DemoStudentProfile() {
         </div>
       </div>
 
-      <div className="container profile-content">
+      <div className="container profile-content" key={selectedStudentId}>
         {/* Student Info Card */}
         <div className="student-info-card glass-card">
           <div className="student-avatar" style={{ background: stringToColor(activeAcademic.student_name) }}>
@@ -450,7 +478,7 @@ function DemoStudentProfile() {
         <div className="charts-row">
           {/* Academic Radar */}
           <div className="chart-card glass-card">
-            <h3 className="chart-title">📊 Academic Performance</h3>
+            <h3 className="chart-title">Academic scores</h3>
             <ResponsiveContainer width="100%" height={320}>
               <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="75%">
                 <PolarGrid stroke="rgba(255,255,255,0.08)" />
@@ -478,7 +506,7 @@ function DemoStudentProfile() {
 
           {/* Sports Radar */}
           <div className="chart-card glass-card">
-            <h3 className="chart-title">🏃 Sports Performance</h3>
+            <h3 className="chart-title">Sports scores</h3>
             <ResponsiveContainer width="100%" height={320}>
               <RadarChart data={sportsRadarData} cx="50%" cy="50%" outerRadius="75%">
                 <PolarGrid stroke="rgba(255,255,255,0.08)" />
@@ -505,23 +533,11 @@ function DemoStudentProfile() {
           </div>
         </div>
 
-        {/* Performance Rings */}
-        <div className="rings-row">
-          <div className="glass-card rings-card">
-            <h3 className="chart-title">🎯 CBSE Syllabus Breakdown</h3>
-            <div className="rings-grid">
-              {radarData.map((d, i) => (
-                <ProgressRing key={i} value={d.score} max={100} label={d.subject} size={100} strokeWidth={7} />
-              ))}
-            </div>
-          </div>
-        </div>
-
         {/* Trend + Topic Breakdown Row */}
         <div className="charts-row">
           {/* Monthly Trend */}
           <div className="chart-card glass-card">
-            <h3 className="chart-title">📈 6-Month Progress Trend</h3>
+            <h3 className="chart-title">6-month progress</h3>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={trendData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -558,7 +574,7 @@ function DemoStudentProfile() {
 
           {/* Topic Breakdown Bar Chart */}
           <div className="chart-card glass-card">
-            <h3 className="chart-title">🔍 Syllabus Chapters Breakdown</h3>
+            <h3 className="chart-title">Math chapters</h3>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={topicData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -589,7 +605,7 @@ function DemoStudentProfile() {
         <div className="insights-row">
           {/* Weak Points */}
           <div className="glass-card insights-card">
-            <h3 className="chart-title">⚠️ Weak Chapters Flagged</h3>
+            <h3 className="chart-title">Weak chapters</h3>
             <div className="weak-points-list">
               {activeAcademic.weak_points.length === 0 ? (
                 <div className="weak-point-item">
@@ -615,7 +631,7 @@ function DemoStudentProfile() {
 
           {/* AI Tips */}
           <div className="glass-card insights-card ai-tips-card">
-            <h3 className="chart-title">🧠 AI Study Recommendations</h3>
+            <h3 className="chart-title">Study recommendations</h3>
             <div className="ai-tips-list">
               {activeAcademic.weak_points.length === 0 ? (
                 <div className="ai-tip-item">
@@ -632,9 +648,73 @@ function DemoStudentProfile() {
               )}
             </div>
             <div className="ai-badge">
-              <span>✨ Powered by ASTRA AI Engine</span>
+              <span>Powered by Gemini 2.5 Flash</span>
             </div>
           </div>
+        </div>
+
+        {/* Remedial Solutions — Gemini 2.5 Flash */}
+        <div className="glass-card remedial-section">
+          <div className="remedial-section-header">
+            <div>
+              <h3 className="chart-title">Remedial solutions</h3>
+              <p className="chart-subtitle">
+                Personalized study guide based on your weak chapters, generated by Gemini 2.5 Flash.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-primary remedial-generate-btn"
+              onClick={handleGenerateRemedial}
+              disabled={generatingRemedial || !selectedStudentId}
+            >
+              {generatingRemedial ? 'Generating...' : 'Generate my guide'}
+            </button>
+          </div>
+
+          {remedialLoading && (
+            <p className="remedial-status">Loading your remedial history...</p>
+          )}
+
+          {remedialError && (
+            <p className="remedial-error">{remedialError}</p>
+          )}
+
+          {pendingRemedial.length > 0 && !displayRemedialContent && (
+            <div className="remedial-pending-notice">
+              <strong>{pendingRemedial.length} draft(s) awaiting teacher approval.</strong>
+              <p>Your teacher will publish the final guide after review. You can still generate a preview below.</p>
+            </div>
+          )}
+
+          {displayRemedialContent ? (
+            <div className="remedial-content-box">
+              <div className="remedial-meta">
+                <span className="remedial-model-badge">
+                  {displayRemedialModel === 'demo' ? 'Demo mode' : `Gemini · ${displayRemedialModel || '2.5-flash'}`}
+                </span>
+                {liveRemedial?.weakTopics?.length > 0 && (
+                  <span className="remedial-topics">
+                    Focus: {liveRemedial.weakTopics.join(', ')}
+                  </span>
+                )}
+              </div>
+              <pre className="remedial-markdown">{displayRemedialContent}</pre>
+              <button
+                type="button"
+                className="btn-secondary remedial-expand-btn"
+                onClick={() => setShowRemedialModal(true)}
+              >
+                Open full guide
+              </button>
+            </div>
+          ) : (
+            !remedialLoading && (
+              <p className="remedial-status">
+                No published guide yet. Click &quot;Generate my guide&quot; to create one from your weak chapters.
+              </p>
+            )
+          )}
         </div>
 
         {/* Telemetry Panel */}
@@ -853,6 +933,7 @@ function DemoStudentProfile() {
                     {examResult.fileType && (
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                         Format: {examResult.fileType.toUpperCase()} • Size: {examResult.fileSizeKb} KB
+                        {' • '}OCR: {examResult.visionEnabled ? 'Google Cloud Vision' : 'Demo mode'}
                       </span>
                     )}
                   </div>
@@ -885,25 +966,15 @@ function DemoStudentProfile() {
                   </div>
                 )}
                 
-                {examResult.remedialHandout && (
+                {examResult?.remedialHandout && (
                   <div style={{ marginTop: '15px' }}>
                     <button 
                       type="button"
                       className="btn-primary" 
-                      style={{ 
-                        width: '100%', 
-                        padding: '10px', 
-                        fontSize: '13px', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        gap: '8px',
-                        background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
-                        boxShadow: 'var(--shadow-glow)'
-                      }}
+                      style={{ width: '100%', padding: '10px', fontSize: '13px' }}
                       onClick={() => setShowRemedialModal(true)}
                     >
-                      📖 View AI Personalized Remedial Booklet
+                      View remedial guide ({examResult.remedialModel || 'Gemini 2.5 Flash'})
                     </button>
                   </div>
                 )}
@@ -995,7 +1066,7 @@ function DemoStudentProfile() {
           </div>
 
       {/* AI Handout Generator Visual Overlay */}
-      {showRemedialModal && examResult && examResult.remedialHandout && (
+      {showRemedialModal && (displayRemedialContent || examResult?.remedialHandout) && (
         <div style={{
           position: 'fixed',
           top: 0,
@@ -1021,7 +1092,14 @@ function DemoStudentProfile() {
             overflowY: 'auto'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '15px', marginBottom: '20px' }}>
-              <h2 style={{ color: 'var(--text-primary)', margin: 0, fontSize: '20px' }}>🧠 ASTRA AI Personalized Remedial Study Booklet</h2>
+              <h2 style={{ color: 'var(--text-primary)', margin: 0, fontSize: '20px' }}>
+                Remedial Solution Guide
+                {examResult?.remedialModel && (
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: 10 }}>
+                    ({examResult.remedialModel})
+                  </span>
+                )}
+              </h2>
               <button 
                 style={{ background: 'transparent', border: 'none', color: 'var(--accent-red-light)', fontSize: '24px', cursor: 'pointer' }}
                 onClick={() => setShowRemedialModal(false)}
@@ -1036,7 +1114,7 @@ function DemoStudentProfile() {
                 fontFamily: 'system-ui, -apple-system, sans-serif',
                 margin: 0
               }}>
-                {examResult.remedialHandout}
+                {displayRemedialContent || examResult?.remedialHandout}
               </pre>
             </div>
 

@@ -140,6 +140,8 @@ def assess_pose_kinematics(landmarks_data: Dict[str, Any], student_id: str = For
 @router.get("/{student_id}/profile")
 def get_student_sports_profile(student_id: str, db: Session = Depends(get_db)):
     """Assembles all manual field tests, smartwatch telemetry sessions, and pose feedback."""
+    from utils.demo_profiles import demo_sports_profile
+
     student = db.query(User).filter(User.id == student_id, User.role == "Student").first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
@@ -153,16 +155,24 @@ def get_student_sports_profile(student_id: str, db: Session = Depends(get_db)):
     # Fetch pose scores
     poses = db.query(PoseVideoAssessment).filter(PoseVideoAssessment.student_id == student_id).all()
 
+    if not metrics and not activities and not poses:
+        return demo_sports_profile(student)
+
     # Compile scores
     sports_scores = {}
     percentile_ranks = {}
     for m in metrics:
-        sports_scores[m.metric_type.lower()] = m.score
+        sports_scores[m.sport_name] = m.score
         percentile_ranks[m.metric_type.lower()] = m.percentile_rank
+
+    demo = demo_sports_profile(student)
+    if not sports_scores:
+        sports_scores = demo["sports_metrics"]
+        percentile_ranks = demo["percentile_ranks"]
 
     # Prepare latest run statistics for overlay
     latest_telemetry = []
-    latest_run_summary = {}
+    latest_run_summary = demo["latest_run"]
     if activities:
         latest = activities[0]
         latest_telemetry = latest.time_series_telemetry or []
@@ -180,7 +190,8 @@ def get_student_sports_profile(student_id: str, db: Session = Depends(get_db)):
         "sports_metrics": sports_scores,
         "percentile_ranks": percentile_ranks,
         "latest_run": latest_run_summary,
-        "latest_run_telemetry": latest_telemetry[:100],  # Return up to 100 points for graphing
-        "latest_pose_form_score": poses[-1].form_score if poses else 100.0,
-        "latest_pose_feedback": poses[-1].feedback_metrics if poses else {"form_feedback": "Record activity to evaluate."}
+        "latest_run_telemetry": latest_telemetry[:100],
+        "latest_pose_form_score": poses[-1].form_score if poses else demo["latest_pose_form_score"],
+        "latest_pose_feedback": poses[-1].feedback_metrics if poses else demo["latest_pose_feedback"],
+        "is_demo_data": not bool(metrics or activities or poses),
     }

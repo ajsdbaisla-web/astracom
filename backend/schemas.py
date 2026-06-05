@@ -50,3 +50,18 @@ class StudentCreate(BaseModel):
     section: Optional[str] = "A"
     roll_no: Optional[int] = None
     gender: Optional[str] = "Male"
+
+# --- Remedial Insight Schemas ---
+class RemedialInsightResponse(BaseModel):
+    id: str
+    student_id: str
+    student_name: str
+    assessment_id: str
+    ai_draft_text: str
+    final_published_text: Optional[str] = None
+    status: str
+    created_at: datetime
+    reviewed_at: Optional[datetime] = None
+
+class RemedialInsightApprove(BaseModel):
+    final_published_text: Optional[str] = None

@@ -8,14 +8,135 @@
 /* Banner */
 .teacher-banner {
   position: relative;
-  padding: 120px 0 60px;
-  overflow: hidden;
+  padding: 96px 0 40px;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .teacher-banner .banner-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(99, 102, 241, 0.04));
+  display: none;
+}
+
+.dash-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.dash-tab {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dash-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.dash-tab .tab-count {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 0.75rem;
+}
+
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inbox-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+
+.inbox-item-main h4 {
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.inbox-item-main p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.inbox-preview {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-top: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.inbox-review-panel {
+  padding: 24px;
+}
+
+.inbox-review-textarea {
+  width: 100%;
+  min-height: 280px;
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.inbox-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.btn-reject {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-red);
+  background: transparent;
+  color: var(--accent-red-light);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-approve {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent-green);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.empty-inbox {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--text-muted);
 }
 
 .teacher-banner-content {
@@ -40,8 +161,8 @@
 }
 
 .banner-title {
-  font-size: 2.5rem;
-  font-weight: 800;
+  font-size: 2rem;
+  font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 8px;
 }

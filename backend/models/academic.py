@@ -47,6 +47,7 @@ class StudentExam(Base):
     student = relationship("User", back_populates="student_exams")
     exam_template = relationship("ExamTemplate", back_populates="student_exams")
     answers = relationship("ExamAnswer", back_populates="student_exam", cascade="all, delete-orphan")
+    remedial_insights = relationship("RemedialInsight", back_populates="assessment", cascade="all, delete-orphan")
 
 class ExamAnswer(Base):
     __tablename__ = "exam_answers"

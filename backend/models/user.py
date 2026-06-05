@@ -29,3 +29,4 @@ class User(Base):
     wearable_activities = relationship("WearableActivity", back_populates="student", cascade="all, delete-orphan")
     pose_videos = relationship("PoseVideoAssessment", back_populates="student", cascade="all, delete-orphan")
     sports_metrics = relationship("SportMetric", back_populates="student", cascade="all, delete-orphan")
+    remedial_insights = relationship("RemedialInsight", back_populates="student", cascade="all, delete-orphan")

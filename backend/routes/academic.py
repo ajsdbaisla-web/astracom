@@ -3,14 +3,27 @@ from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.orm import Session
 from database import get_db
-from models import School, Subject, Topic, User, ExamTemplate, StudentExam, ExamAnswer
-from schemas import ExamTemplateCreate, StudentCreate
+from models import School, Subject, Topic, User, ExamTemplate, StudentExam, ExamAnswer, RemedialInsight, InsightStatus
+from schemas import ExamTemplateCreate, StudentCreate, RemedialInsightResponse, RemedialInsightApprove
 from services.ocr import HTRGradingService
 from services.remedial import AIHandoutService
 
 router = APIRouter(prefix="/academic", tags=["Academic Scanner"])
 ocr_service = HTRGradingService()
 remedial_service = AIHandoutService()
+
+
+@router.get("/ocr/status")
+def get_ocr_status():
+    """Report whether Google Cloud Vision OCR and AI grading are active."""
+    return ocr_service.get_ocr_status()
+
+
+@router.get("/remedial/status")
+def get_remedial_ai_status():
+    """Report Gemini remedial model configuration."""
+    return remedial_service.get_status()
+
 
 @router.post("/templates", status_code=status.HTTP_201_CREATED)
 def create_exam_template(data: ExamTemplateCreate, db: Session = Depends(get_db)):
@@ -169,7 +182,9 @@ async def upload_handwritten_exam(
                 status_code=413,
                 detail=f"Question paper too large ({len(qp_bytes) // (1024*1024)}MB). Maximum allowed: {MAX_UPLOAD_SIZE // (1024*1024)}MB"
             )
-        question_paper_text = ocr_service.extract_question_paper_text(qp_bytes, question_paper.filename)
+        question_paper_text, _qp_ocr_engine = ocr_service.extract_question_paper_text(
+            qp_bytes, question_paper.filename
+        )
 
     # Create exam attempt record
     student_exam = StudentExam(
@@ -183,7 +198,9 @@ async def upload_handwritten_exam(
     db.flush()
 
     # Transcribe student handwriting using Google HTR / Mock (with filename for PDF detection)
-    extracted_text = ocr_service.transcribe_handwriting(file_bytes, filename=file.filename or "upload.png")
+    extracted_text, ocr_engine = ocr_service.transcribe_handwriting(
+        file_bytes, filename=file.filename or "upload.png"
+    )
 
     # Automatically parse raw text into individual question responses.
     answers_dict = {}
@@ -235,7 +252,9 @@ async def upload_handwritten_exam(
         "status": student_exam.status,
         "extracted_answers": answers_dict,
         "file_type": ans_ext,
-        "file_size_kb": round(len(file_bytes) / 1024, 1)
+        "file_size_kb": round(len(file_bytes) / 1024, 1),
+        "ocr_engine": ocr_engine,
+        "vision_enabled": ocr_engine == "google_cloud_vision",
     }
     if question_paper_text:
         response["question_paper_extracted"] = question_paper_text[:2000]  # Limit preview length
@@ -296,8 +315,36 @@ def trigger_ai_rubric_grading(id: str, db: Session = Depends(get_db)):
     subject_name = template.subject.name if template.subject else "Science"
     student_name = exam.student.name if exam.student else "Student"
     
-    handout_text = remedial_service.generate_student_handout(student_name, subject_name, list(set(weak_topics))[:3])
-    exam.remedial_handout = handout_text
+    weak_details = []
+    for ans in exam.answers:
+        q_rubric = next((q for q in template.rubric_json if q.get("q_no") == ans.question_number), None)
+        if q_rubric and ans.topic:
+            ans_pct = (ans.score_awarded / max(0.5, q_rubric.get("max_marks", 5.0))) * 100.0
+            if ans_pct < 60.0:
+                weak_details.append({
+                    "topic": ans.topic.name,
+                    "subject": subject_name,
+                    "score": round(ans_pct, 1),
+                    "tip": ans.ai_feedback or "Review this chapter with worked examples.",
+                })
+
+    exam_pct = (total_score / max(1, template.max_score)) * 100.0
+    remedial_result = remedial_service.generate_student_remedial_solution(
+        student_name=student_name,
+        subject=subject_name,
+        weak_topics=list(set(weak_topics))[:3],
+        weak_point_details=weak_details,
+        exam_score_pct=exam_pct,
+    )
+    handout_text = remedial_result["content"]
+
+    insight = RemedialInsight(
+        student_id=exam.student_id,
+        assessment_id=exam.id,
+        ai_draft_text=handout_text,
+        status=InsightStatus.pending,
+    )
+    db.add(insight)
 
     db.commit()
 
@@ -306,12 +353,18 @@ def trigger_ai_rubric_grading(id: str, db: Session = Depends(get_db)):
         "status": exam.status,
         "total_score_awarded": total_score,
         "max_score": template.max_score,
-        "remedial_handout": handout_text
+        "insight_id": insight.id,
+        "insight_status": insight.status.value,
+        "ai_draft_text": handout_text,
+        "remedial_model": remedial_result.get("model"),
+        "remedial_ai_enabled": remedial_result.get("ai_enabled", False),
     }
 
 @router.get("/students/{id}/profile")
 def get_student_academic_profile(id: str, db: Session = Depends(get_db)):
     """Compiles detailed topic-level weaknesses and Recharts academic summaries."""
+    from utils.demo_profiles import demo_academic_profile
+
     student = db.query(User).filter(User.id == id, User.role == "Student").first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
@@ -321,6 +374,9 @@ def get_student_academic_profile(id: str, db: Session = Depends(get_db)):
         StudentExam.student_id == id,
         StudentExam.status == "graded"
     ).all()
+
+    if not exams:
+        return demo_academic_profile(student)
 
     # Calculate subject averages and collect weak points
     subject_scores = {}
@@ -354,12 +410,18 @@ def get_student_academic_profile(id: str, db: Session = Depends(get_db)):
         for subj, scores in subject_scores.items()
     }
 
+    demo = demo_academic_profile(student)
     return {
         "student_name": student.name,
         "class_grade": student.class_grade,
         "section": student.section,
-        "academic_averages": academic_summary,
-        "weak_points": weak_topics[:5] # Limit to top 5 gaps
+        "roll_no": student.roll_no,
+        "attendance": demo["attendance"],
+        "academic_averages": academic_summary or demo["academic_averages"],
+        "weak_points": weak_topics[:5] if weak_topics else demo["weak_points"],
+        "monthly_trend": demo["monthly_trend"],
+        "math_topics": demo["math_topics"],
+        "is_demo_data": not bool(academic_summary),
     }
 
 @router.get("/students")
@@ -549,15 +611,20 @@ def get_teacher_class_dashboard(school_id: str, db: Session = Depends(get_db)):
                 "studentsBelow60": min(3, total_students)
             })
 
+    from utils.demo_profiles import demo_academic_profile, demo_sports_profile
+
     student_rows = []
     for s in students:
         s_exams = [e for e in graded_exams if e.student_id == s.id]
-        overall_gpa = 78.0
-        math_gpa = 75.0
-        science_gpa = 80.0
-        english_gpa = 85.0
-        social_gpa = 72.0
-        sports_gpa = 76.0
+        demo_acad = demo_academic_profile(s)
+        demo_sport = demo_sports_profile(s)
+        demo_avg = demo_acad["academic_averages"]
+        overall_gpa = round(sum(demo_avg.values()) / len(demo_avg), 1)
+        math_gpa = demo_avg.get("Math", 75.0)
+        science_gpa = demo_avg.get("Science", 75.0)
+        english_gpa = demo_avg.get("English", 75.0)
+        social_gpa = demo_avg.get("Social St.", 72.0)
+        sports_gpa = round(sum(demo_sport["sports_metrics"].values()) / 4, 1)
 
         if s_exams:
             pcounts = []
@@ -594,7 +661,7 @@ def get_teacher_class_dashboard(school_id: str, db: Session = Depends(get_db)):
             "sports": {
                 "overall": round(sports_gpa, 1)
             },
-            "weakPoints": [t["topic"] for t in top_weak_topics[:2]]
+            "weakPoints": [wp["topic"] for wp in demo_acad["weak_points"][:2]],
         })
 
         if overall_gpa < 60.0:
@@ -604,7 +671,7 @@ def get_teacher_class_dashboard(school_id: str, db: Session = Depends(get_db)):
                 "class": f"{s.class_grade}-{s.section or 'A'}",
                 "rollNo": s.roll_no or 1,
                 "score": round(overall_gpa, 1),
-                "weakPoints": [t["topic"] for t in top_weak_topics[:2]]
+                "weakPoints": [wp["topic"] for wp in demo_acad["weak_points"][:2]],
             })
 
     sports_averages = {"Running": 72.0, "Cricket": 75.0, "Yoga": 68.0, "Kabaddi": 70.0}
@@ -618,6 +685,70 @@ def get_teacher_class_dashboard(school_id: str, db: Session = Depends(get_db)):
         "atRiskStudents": at_risk_list,
         "students": student_rows
     }
+
+def _serialize_insight(insight: RemedialInsight) -> dict:
+    return {
+        "id": insight.id,
+        "student_id": insight.student_id,
+        "student_name": insight.student.name if insight.student else "Unknown",
+        "assessment_id": insight.assessment_id,
+        "ai_draft_text": insight.ai_draft_text,
+        "final_published_text": insight.final_published_text,
+        "status": insight.status.value if isinstance(insight.status, InsightStatus) else insight.status,
+        "created_at": insight.created_at,
+        "reviewed_at": insight.reviewed_at,
+    }
+
+
+@router.get("/insights/pending")
+def list_pending_insights(db: Session = Depends(get_db)):
+    """Load the teacher's inbox of AI-generated remedial drafts awaiting review."""
+    insights = (
+        db.query(RemedialInsight)
+        .filter(RemedialInsight.status == InsightStatus.pending)
+        .order_by(RemedialInsight.created_at.desc())
+        .all()
+    )
+    return [_serialize_insight(i) for i in insights]
+
+
+@router.patch("/insights/{id}/approve")
+def approve_insight(id: str, data: RemedialInsightApprove, db: Session = Depends(get_db)):
+    """Approve an AI draft and optionally publish edited text to the student."""
+    insight = db.query(RemedialInsight).filter(RemedialInsight.id == id).first()
+    if not insight:
+        raise HTTPException(status_code=404, detail="Insight not found.")
+    if insight.status != InsightStatus.pending:
+        raise HTTPException(status_code=400, detail="Only pending insights can be approved.")
+
+    published_text = data.final_published_text or insight.ai_draft_text
+    insight.final_published_text = published_text
+    insight.status = InsightStatus.approved
+    insight.reviewed_at = datetime.utcnow()
+
+    if insight.assessment:
+        insight.assessment.remedial_handout = published_text
+
+    db.commit()
+    db.refresh(insight)
+    return _serialize_insight(insight)
+
+
+@router.patch("/insights/{id}/reject")
+def reject_insight(id: str, db: Session = Depends(get_db)):
+    """Reject an AI draft so it is removed from the teacher inbox."""
+    insight = db.query(RemedialInsight).filter(RemedialInsight.id == id).first()
+    if not insight:
+        raise HTTPException(status_code=404, detail="Insight not found.")
+    if insight.status != InsightStatus.pending:
+        raise HTTPException(status_code=400, detail="Only pending insights can be rejected.")
+
+    insight.status = InsightStatus.rejected
+    insight.reviewed_at = datetime.utcnow()
+    db.commit()
+    db.refresh(insight)
+    return _serialize_insight(insight)
+
 
 @router.post("/remedial/class/{exam_id}")
 def generate_class_remedial_guide(exam_id: str, db: Session = Depends(get_db)):
@@ -643,32 +774,109 @@ def generate_class_remedial_guide(exam_id: str, db: Session = Depends(get_db)):
     handout = remedial_service.generate_class_handout(class_name, subj_name, weak_topics)
     return {"handout": handout}
 
-@router.post("/remedial/student/{student_id}")
-def generate_student_personalized_guide(student_id: str, subject_name: str = "Mathematics", db: Session = Depends(get_db)):
-    """Compiles a highly personalized, supportive study booklet for an individual student."""
+@router.get("/students/{student_id}/remedial")
+def list_student_remedial_solutions(student_id: str, db: Session = Depends(get_db)):
+    """Return approved and pending remedial guides for a student."""
+    student = db.query(User).filter(User.id == student_id, User.role == "Student").first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    insights = (
+        db.query(RemedialInsight)
+        .filter(RemedialInsight.student_id == student_id)
+        .order_by(RemedialInsight.created_at.desc())
+        .all()
+    )
+
+    solutions = []
+    for insight in insights:
+        status = insight.status.value if isinstance(insight.status, InsightStatus) else insight.status
+        solutions.append({
+            "id": insight.id,
+            "status": status,
+            "content": insight.final_published_text if status == "approved" else None,
+            "pending_preview": insight.ai_draft_text if status == "pending" else None,
+            "assessment_id": insight.assessment_id,
+            "created_at": insight.created_at,
+            "reviewed_at": insight.reviewed_at,
+        })
+
+    return {
+        "student_id": student_id,
+        "student_name": student.name,
+        "solutions": solutions,
+        "remedial_model": remedial_service.remedial_model,
+    }
+
+
+@router.post("/students/{student_id}/remedial/generate")
+def generate_student_remedial_solution(
+    student_id: str,
+    subject_name: str = "Science",
+    db: Session = Depends(get_db),
+):
+    """Generate a fresh remedial solution guide via Gemini 2.5 Flash."""
     student = db.query(User).filter(User.id == student_id, User.role == "Student").first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     exams = db.query(StudentExam).filter(
         StudentExam.student_id == student_id,
-        StudentExam.status == "graded"
+        StudentExam.status == "graded",
     ).all()
 
     weak_topics = []
-    for e in exams:
-        if e.exam_template.subject.name.lower() == subject_name.lower():
-            for ans in e.answers:
-                q_rubric = next((q for q in e.exam_template.rubric_json if q.get("q_no") == ans.question_number), None)
-                if q_rubric:
-                    ans_pct = (ans.score_awarded / max(0.5, q_rubric.get("max_marks", 5.0))) * 100.0
-                    if ans_pct < 60.0 and ans.topic:
-                        weak_topics.append(ans.topic.name)
+    weak_details = []
+    exam_score_pct = None
+
+    for exam in exams:
+        subj = exam.exam_template.subject.name
+        if subj.lower() != subject_name.lower():
+            continue
+        exam_score_pct = (exam.total_score / max(1, exam.exam_template.max_score)) * 100.0
+        for ans in exam.answers:
+            q_rubric = next((q for q in exam.exam_template.rubric_json if q.get("q_no") == ans.question_number), None)
+            if not q_rubric:
+                continue
+            ans_pct = (ans.score_awarded / max(0.5, q_rubric.get("max_marks", 5.0))) * 100.0
+            if ans_pct < 60.0 and ans.topic:
+                weak_topics.append(ans.topic.name)
+                weak_details.append({
+                    "topic": ans.topic.name,
+                    "subject": subj,
+                    "score": round(ans_pct, 1),
+                    "tip": ans.ai_feedback or "Practice more questions on this topic.",
+                })
 
     if not weak_topics:
-        seeded = db.query(Topic).filter(Topic.board == student.school.board).limit(2).all()
+        board = student.school.board if student.school else "CBSE"
+        seeded = db.query(Topic).filter(Topic.board == board).limit(3).all()
         weak_topics = [t.name for t in seeded]
+        weak_details = [
+            {"topic": t.name, "subject": subject_name, "score": 52.0, "tip": "Revise fundamentals."}
+            for t in seeded
+        ]
 
-    handout = remedial_service.generate_student_handout(student.name, subject_name, list(set(weak_topics))[:2])
-    return {"handout": handout}
+    result = remedial_service.generate_student_remedial_solution(
+        student_name=student.name,
+        subject=subject_name,
+        weak_topics=list(set(weak_topics))[:3],
+        weak_point_details=weak_details[:5],
+        exam_score_pct=exam_score_pct,
+    )
+
+    return {
+        "handout": result["content"],
+        "model": result.get("model"),
+        "ai_enabled": result.get("ai_enabled", False),
+        "provider": result.get("provider"),
+        "weak_topics": list(set(weak_topics))[:3],
+    }
+
+
+@router.post("/remedial/student/{student_id}")
+def generate_student_personalized_guide(student_id: str, subject_name: str = "Science", db: Session = Depends(get_db)):
+    """Legacy endpoint — generates remedial guide via Gemini 2.5 Flash."""
+    payload = generate_student_remedial_solution(student_id, subject_name, db)
+    return {"handout": payload["handout"], "model": payload.get("model")}
 
